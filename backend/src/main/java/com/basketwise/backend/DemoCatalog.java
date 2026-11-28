@@ -19,4 +19,24 @@ public class DemoCatalog {
 
     public record Offer(
             String productId, int packGrams, int pricePaise, int stockPacks) {}
+
+    public List<Store> stores() {
+        return List.of(
+                new Store("Green Market", 3_500, 20_000, OFFERS),
+                new Store("Daily Basket", 2_000, 25_000, List.of(
+                        new Offer("toor-dal", 500, 9_300, 4)
+                )),
+                new Store("Corner Store", 3_000, 30_000, List.of(
+                        new Offer("toor-dal", 500, 8_000, 1)
+                ))
+        );
+    }
+
+    public record Store(
+            String name,
+            int deliveryFeePaise,
+            int freeDeliveryThresholdPaise,
+            List<Offer> offers) {}
+
+
 }

@@ -58,6 +58,19 @@ public class ComparisonController {
                 request.productId(), request.quantityGrams());
     }
 
+    @PostMapping("/api/comparisons/stores")
+    public List<ComparisonService.StoreComparison> compareStores(
+            @RequestBody ProductRequest request) {
+        if (request.productId() == null || request.productId().isBlank()
+                || request.quantityGrams() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Provide a product ID and a positive quantity in grams.");
+        }
+
+        return comparisonService.compareAcrossStores(
+                request.productId(), request.quantityGrams());
+    }
+
     public record ProductRequest(String productId, int quantityGrams) {}
 
     @GetMapping("/api/comparisons/demo")

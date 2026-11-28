@@ -2,6 +2,8 @@ package com.basketwise.backend;
 
 import org.springframework.stereotype.Service;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Comparator;
 
 @Service
 public class ComparisonService {
@@ -49,10 +51,43 @@ public class ComparisonService {
     }
 
     public List<PackOption> compareProduct(String productId, int quantityGrams) {
-        List<PackOption> options = new java.util.ArrayList<>();
+        DemoCatalog.Store firstStore = catalog.stores().getFirst();
+        return packOptions(firstStore, productId, quantityGrams);
+    }
 
-        for (DemoCatalog.Offer offer : catalog.offersFor(productId)) {
-            if (quantityGrams % offer.packGrams() != 0) {
+    public record PackOption(
+            int packGrams, int packCount, int subtotalPaise,
+            int deliveryPaise, int totalPaise) {}
+
+
+
+    public List<StoreComparison> compareAcrossStores(String productId, int quantityGrams) {
+        List<StoreComparison> results = new ArrayList<>();
+
+        for (DemoCatalog.Store store : catalog.stores()) {
+            List<PackOption> options = packOptions(store, productId, quantityGrams);
+            PackOption bestOption = options.isEmpty() ? null : options.getFirst();
+
+            results.add(new StoreComparison(
+                    store.name(), bestOption != null, bestOption));
+        }
+
+        results.sort(Comparator.comparing(
+                result -> result.bestOption() == null
+                        ? null
+                        : result.bestOption().totalPaise(),
+                Comparator.nullsLast(Comparator.naturalOrder())));
+
+        return results;
+    }
+
+    private List<PackOption> packOptions(
+            DemoCatalog.Store store, String productId, int quantityGrams) {
+        List<PackOption> options = new ArrayList<>();
+
+        for (DemoCatalog.Offer offer : store.offers()) {
+            if (!offer.productId().equals(productId)
+                    || quantityGrams % offer.packGrams() != 0) {
                 continue;
             }
 
@@ -62,16 +97,19 @@ public class ComparisonService {
             }
 
             int subtotal = packs * offer.pricePaise();
-            int total = checkoutTotal(subtotal, 3_500, 20_000);
-            options.add(new PackOption(offer.packGrams(), packs, subtotal,
-                    total - subtotal, total));
+            int total = checkoutTotal(
+                    subtotal, store.deliveryFeePaise(), store.freeDeliveryThresholdPaise());
+
+            options.add(new PackOption(
+                    offer.packGrams(), packs, subtotal, total - subtotal, total));
         }
 
-        options.sort(java.util.Comparator.comparingInt(PackOption::totalPaise));
+        options.sort(Comparator.comparingInt(PackOption::totalPaise));
         return options;
     }
 
-    public record PackOption(
-            int packGrams, int packCount, int subtotalPaise,
-            int deliveryPaise, int totalPaise) {}
+    public record StoreComparison(
+            String storeName, boolean canFulfil, PackOption bestOption) {}
+
+
 }
