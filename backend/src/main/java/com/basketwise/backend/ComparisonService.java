@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.*;
 
 @Service
 public class ComparisonService {
@@ -111,5 +112,117 @@ public class ComparisonService {
     public record StoreComparison(
             String storeName, boolean canFulfil, PackOption bestOption) {}
 
+
+    public List<BasketResult> compareBasket(List<BasketItem> items) {
+        List<BasketResult> results = new ArrayList<>();
+
+        for (DemoCatalog.Store store : catalog.stores()) {
+            List<List<BasketLine>> baskets = new ArrayList<>();
+            baskets.add(List.of());
+            List<String> unfulfilled = new ArrayList<>();
+
+            for (BasketItem item : items) {
+                List<List<BasketLine>> choices = basketPackChoices(store, item);
+
+                if (choices.isEmpty()) {
+                    unfulfilled.add(item.productId());
+                    continue;
+                }
+
+                List<List<BasketLine>> expanded = new ArrayList<>();
+                for (List<BasketLine> basket : baskets) {
+                    for (List<BasketLine> choice : choices) {
+                        List<BasketLine> lines = new ArrayList<>(basket);
+                        lines.addAll(choice);
+                        expanded.add(lines);
+                    }
+                }
+                baskets = expanded;
+            }
+
+            if (!unfulfilled.isEmpty()) {
+                results.add(new BasketResult(
+                        store.name(), false, List.of(), unfulfilled,
+                        null, null, null));
+                continue;
+            }
+
+            BasketResult best = null;
+            for (List<BasketLine> lines : baskets) {
+                int subtotal = lines.stream().mapToInt(BasketLine::subtotalPaise).sum();
+                int total = checkoutTotal(
+                        subtotal, store.deliveryFeePaise(), store.freeDeliveryThresholdPaise());
+
+                if (best == null || total < best.totalPaise()) {
+                    best = new BasketResult(
+                            store.name(), true, lines, List.of(),
+                            subtotal, total - subtotal, total);
+                }
+            }
+            results.add(best);
+        }
+
+        results.sort(Comparator.comparing(
+                BasketResult::totalPaise,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        return results;
+    }
+
+    public record BasketItem(String productId, int quantity) {}
+
+    public record BasketLine(
+            String productId, int packSize, int packCount, int subtotalPaise) {}
+
+    public record BasketResult(
+            String storeName, boolean canFulfil, List<BasketLine> lines,
+            List<String> unfulfilledProducts, Integer subtotalPaise,
+            Integer deliveryPaise, Integer totalPaise) {}
+
+
+    private List<List<BasketLine>> basketPackChoices(
+            DemoCatalog.Store store, BasketItem item) {
+        List<DemoCatalog.Offer> offers = store.offers().stream()
+                .filter(offer -> offer.productId().equals(item.productId()))
+                .toList();
+
+        List<List<BasketLine>> choices = new ArrayList<>();
+        collectPackChoices(offers, 0, item.quantity(), new ArrayList<>(), choices);
+        return choices;
+    }
+
+    private void collectPackChoices(
+            List<DemoCatalog.Offer> offers,
+            int offerIndex,
+            int remainingQuantity,
+            List<BasketLine> selected,
+            List<List<BasketLine>> choices) {
+        if (remainingQuantity == 0) {
+            choices.add(List.copyOf(selected));
+            return;
+        }
+
+        if (offerIndex == offers.size()) {
+            return;
+        }
+
+        DemoCatalog.Offer offer = offers.get(offerIndex);
+        int maxPacks = Math.min(
+                offer.stockPacks(), remainingQuantity / offer.packGrams());
+
+        for (int count = 0; count <= maxPacks; count++) {
+            if (count > 0) {
+                selected.add(new BasketLine(
+                        offer.productId(), offer.packGrams(),
+                        count, count * offer.pricePaise()));
+            }
+
+            collectPackChoices(offers, offerIndex + 1,
+                    remainingQuantity - count * offer.packGrams(), selected, choices);
+
+            if (count > 0) {
+                selected.removeLast();
+            }
+        }
+    }
 
 }

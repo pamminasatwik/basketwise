@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.GetMapping;
 import java.util.List;
+import java.util.HashSet;
 
 @RestController
 public class ComparisonController {
@@ -78,5 +79,29 @@ public class ComparisonController {
         return comparisonService.compareDemoDal();
     }
 
+
+    @PostMapping("/api/comparisons/basket")
+    public List<ComparisonService.BasketResult> compareBasket(
+            @RequestBody BasketRequest request) {
+
+        if (request.items() == null || request.items().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Add at least one basket item.");
+        }
+
+        var productIds = new HashSet<String>();
+        for (ComparisonService.BasketItem item : request.items()) {
+            if (item == null || item.productId() == null || item.productId().isBlank()
+                    || item.quantity() <= 0 || !productIds.add(item.productId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Provide a product ID and positive quantity. List each product once.");
+            }
+        }
+
+        return comparisonService.compareBasket(request.items());
+    }
+
+    public record BasketRequest(List<ComparisonService.BasketItem> items) {}
 
 }

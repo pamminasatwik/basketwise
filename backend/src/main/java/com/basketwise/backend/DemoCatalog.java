@@ -21,10 +21,14 @@ public class DemoCatalog {
             String productId, int packGrams, int pricePaise, int stockPacks) {}
 
     public List<Store> stores() {
+        List<Offer> greenMarketOffers = new java.util.ArrayList<>(OFFERS);
+        greenMarketOffers.add(new Offer("toned-milk", 1_000, 5_000, 4));
+
         return List.of(
-                new Store("Green Market", 3_500, 20_000, OFFERS),
+                new Store("Green Market", 3_500, 25_000, greenMarketOffers),
                 new Store("Daily Basket", 2_000, 25_000, List.of(
-                        new Offer("toor-dal", 500, 9_300, 4)
+                        new Offer("toor-dal", 500, 9_300, 4),
+                        new Offer("toned-milk", 1_000, 5_200, 4)
                 )),
                 new Store("Corner Store", 3_000, 30_000, List.of(
                         new Offer("toor-dal", 500, 8_000, 1)
@@ -37,6 +41,16 @@ public class DemoCatalog {
             int deliveryFeePaise,
             int freeDeliveryThresholdPaise,
             List<Offer> offers) {}
+
+
+    public List<Product> products() {
+        return List.of(
+                new Product("toor-dal", "Toor dal", "g"),
+                new Product("toned-milk", "Toned milk", "mL")
+        );
+    }
+
+    public record Product(String id, String name, String unit) {}
 
 
 }
